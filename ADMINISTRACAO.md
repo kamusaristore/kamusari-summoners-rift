@@ -7,7 +7,7 @@ Entre com a conta Google de administrador. O cargo vem do mesmo cadastro protegi
 ## Cadastrar resultados
 
 1. Importar CSV: selecione o arquivo exportado do Riftbound Gaming Network.
-2. Informe a data e confira semana/dia da dupla. Confira os nomes e as associações dos jogadores. Os Riot IDs confirmados identificam as próximas importações.
+2. Informe a data: a semana é calculada a partir do início da temporada, preservando a sequência mesmo sem torneios em alguma semana. O dia da dupla é sugerido automaticamente; pode ser ajustado em datas excepcionais. Confira os nomes e as associações dos jogadores. Os Riot IDs confirmados identificam as próximas importações.
 3. Salve o rascunho. Use Ver prévia para conferir o ranking sem alterar o público.
 4. Publicar no ranking mostra a comparação dos PDL. Confirme para atualizar o site oficial.
 
@@ -27,4 +27,4 @@ Produção usa o projeto Supabase Kamusari Jogadores, função `rift-admin` e ta
 
 Login usa PKCE e a sessão existente da liga. URL de retorno permitida: o `admin.html` oficial exato. Biblioteca Supabase 2.120.0 incluída com licença. `rift-admin.schema.sql` documenta a migração aplicada. Implantar a função com `rift-admin.edge.mjs` e `domain.mjs`; `verify_jwt=false` porque a própria função valida o usuário no servidor Auth (inclusive tokens atuais), sem conceder acesso anônimo. Não remover essas verificações.
 
-Validação: 21 testes de regras/migração/perfil na versão aprovada, cinco testes adicionais do servidor de autorização, testes SQL transacionais de usuário comum/admin, rascunho, publicação e concorrência, além de chamadas HTTP anônimas. Os testes SQL desfazem todas as mudanças. `node --test rift-auth.test.mjs player-stats.test.cjs` executa os testes locais desta adaptação.
+Validação: 21 testes de regras/migração/perfil na versão aprovada, cinco testes adicionais do servidor de autorização, testes SQL transacionais de usuário comum/admin, rascunho, publicação e concorrência, além de chamadas HTTP anônimas. Os testes SQL desfazem todas as mudanças. `node --test rift-auth.test.mjs player-stats.test.cjs calendar-week.test.mjs` executa os testes locais desta adaptação.

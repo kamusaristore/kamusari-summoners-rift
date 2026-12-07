@@ -6,7 +6,15 @@ const integer=(v,label,min=0,max=1000)=>{if(v===''||v==null||!Number.isInteger(N
 const str=(v,label,max=120)=>{if(typeof v!=='string'||!v.trim()||v.trim().length>max)throw Error(label+' inválido.');return v.trim();};
 export function validDate(date){if(!/^\d{4}-\d{2}-\d{2}$/.test(date||'')||!Number.isFinite(Date.parse(date+'T12:00:00Z'))||new Date(date+'T12:00:00Z').toISOString().slice(0,10)!==date)throw Error('Informe uma data válida.');return date;}
 const sheetDate=v=>{if(!v)return '';const [d,m,y=2026]=String(v).split('/');return validDate(`${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`);};
-export function suggestedWeek(season,date){validDate(date);return Math.floor((Date.parse(date)-Date.parse(season.startDate))/604800000)+1;}
+export function suggestedWeek(season,date){validDate(date);validDate(season.startDate);return Math.floor((Date.parse(date)-Date.parse(season.startDate))/604800000)+1;}
+export function calendarWeek(season,date){
+ const week=suggestedWeek(season,date);
+ if(week<1)throw Error('A data precede o início da temporada.');
+ if(week>season.weeks)throw Error('A data está fora das '+season.weeks+' semanas da temporada.');
+ const first=Date.parse(season.startDate)+(week-1)*604800000;
+ const iso=ms=>new Date(ms).toISOString().slice(0,10);
+ return {week,start:iso(first),end:iso(first+6*86400000)};
+}
 export function pdl(result,rules){return result.wins==null||result.losses==null?null:result.wins*rules.win+result.losses*rules.loss+(result.draws||0)*rules.draw+(result.champion?rules.champion:0);}
 export function makeSeed(ranking,launches){
  const state={schema:1,capturedAt:'2026-12-07',seasons:[{id:'s1',name:'1ª temporada',startDate:'2026-10-01',weeks:14,status:'active',rules:{win:40,loss:-15,draw:0,champion:5,minPlayers:6}}],players:ranking.values.slice(1).filter(r=>r[0]).map((r,i)=>({id:'p'+(i+1),name:r[0],riotId:'',aliases:[]})),events:[],sourceArchive:{ranking,launches}};
@@ -52,7 +60,7 @@ export function applyAction(original,action){
  const state=clone(original);if(!action||typeof action!=='object')throw Error('Ação inválida.');let description='';
  const season=id=>{const s=state.seasons.find(s=>s.id===id);if(!s||s.status!=='active')throw Error('Temporada encerrada ou não encontrada.');return s;};
  if(action.type==='event'){
-  const s=season(action.seasonId),date=validDate(action.date),week=integer(action.week,'Semana',1,s.weeks),day=integer(action.day,'Dia',1,2);if(date<s.startDate)throw Error('A data precede a temporada.');
+  const s=season(action.seasonId),date=validDate(action.date),week=calendarWeek(s,date).week,day=integer(action.day??(new Date(date+'T12:00:00Z').getUTCDay()===4?1:2),'Dia',1,2);
   const old=action.eventId?state.events.find(e=>e.id===action.eventId):null;if(action.eventId&&!old)throw Error('Torneio não encontrado.');if(old&&old.seasonId!==s.id)throw Error('Temporada incompatível.');
   const collision=state.events.find(e=>e.seasonId===s.id&&e.id!==old?.id&&(e.date===date||(e.week===week&&e.day===day)));if(collision)throw Error('Já existe torneio nessa data ou nesse dia da semana. Abra-o para corrigir.');
   if(!Array.isArray(action.rows)||action.rows.length<1||action.rows.length>500)throw Error('Informe entre 1 e 500 resultados.');
