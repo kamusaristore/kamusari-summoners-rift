@@ -31,7 +31,8 @@
     const complete = events.filter(e => e.complete);
     const wins = complete.reduce((n,e) => n+e.wins, 0);
     const losses = complete.reduce((n,e) => n+e.losses, 0);
-    return {wins, losses, rate:wins+losses ? wins/(wins+losses)*100 : null,
+    const draws=complete.reduce((n,e)=>n+(e.draws||0),0);
+    return {wins, losses, draws, rate:wins+losses+draws ? wins/(wins+losses+draws)*100 : null,
       tournaments:complete.length, titles:complete.filter(e=>e.champion).length};
   }
   const api = {parse, summary};

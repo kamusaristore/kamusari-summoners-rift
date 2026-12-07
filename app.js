@@ -8,34 +8,6 @@ function node(tag,text,cls){const el=document.createElement(tag);if(text!==undef
 function playerButton(p){const b=node('button',p.name,'player-button');b.type='button';b.addEventListener('click',()=>showHistory(p));return b;}
 function render(){const term=$('#search').value.trim().toLocaleLowerCase('pt-BR'),filtered=players.filter(p=>p.name.toLocaleLowerCase('pt-BR').includes(term));$('#players').replaceChildren();filtered.forEach(p=>{const rank=elo(p.total),pos=players.findIndex(x=>x.total===p.total)+1,tie=players.filter(x=>x.total===p.total).length>1;const tr=node('tr');tr.style.setProperty('--rank-color',rank.color);tr.append(node('td',`${pos}${tie?' =':''}`,'position'));const name=node('td');name.append(playerButton(p));tr.append(name,node('td',rank.name,'badge'),node('td',`${p.total.toLocaleString('pt-BR')} PDL`,'total'));const progress=node('td'),wrap=node('div',undefined,'progress');wrap.append(node('small',rank.i===9?`+${rank.points} no Desafiante`:`${rank.points}/100 PDL`));const track=node('div',undefined,'track'),bar=node('i');bar.style.width=`${rank.i===9?100:rank.points}%`;track.append(bar);wrap.append(track);progress.append(wrap);tr.append(progress);$('#players').append(tr);});$('#empty').hidden=filtered.length>0;if(hasData)$('#empty-text').textContent=players.length?'Nenhum jogador encontrado com esse nome.':'Os primeiros jogadores aparecem aqui assim que os resultados forem registrados.';$('#count').textContent=`${players.length} jogadores · PDL acumulados na temporada${players.some((p,i)=>i&&p.total===players[i-1].total)?' · = indica empate; desempate sujeito à organização.':''}`;const leaders=$('#leaders');leaders.replaceChildren();leaders.hidden=!players.length;players.slice(0,3).forEach(p=>{const e=elo(p.total),pos=players.findIndex(x=>x.total===p.total)+1,card=node('article',undefined,'leader');card.style.setProperty('--rank-color',e.color);card.append(node('small',`POSIÇÃO ${String(pos).padStart(2,'0')}`));const h=node('h3');h.append(playerButton(p));card.append(h,node('strong',`${e.name} · ${p.total} PDL`));leaders.append(card);});}
 let details = new Map(), detailsState = 'loading', selectedPlayer = null;
-async function sheetRows(gid) {
-  // CSV export includes filtered-out weeks; gviz only returns the visible filter.
-  const url = new URL(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(RIFT_CONFIG.sheetId)}/export`);
-  url.search = new URLSearchParams({format:'csv', gid:String(gid), t:String(Date.now())});
-  const response = await fetch(url, {cache:'no-store', signal:AbortSignal.timeout(15000)});
-  if (!response.ok) throw new Error('standings unavailable');
-  const text = await response.text();
-  if (text.trimStart().startsWith('<')) throw new Error('standings unavailable');
-  return csv(text);
-}
-async function refreshDetails(season, mine) {
-  if (season.resultsGid == null) { details = new Map(); detailsState = 'unavailable'; return; }
-  try {
-    const all = await sheetRows(season.resultsGid);
-    if (mine !== requestId) return;
-    const header = all.findIndex(r=>r[0]==='Semana' && r[1]==='Jogador');
-    if (header < 0 || all[0]?.[2]!=='Participantes dia 1') throw new Error('format');
-    const rows = all.slice(header+1), settings = all.slice(1,15);
-    details = PlayerStats.parse(rows, settings); detailsState = 'ready';
-  } catch (error) {
-    if (mine !== requestId) return;
-    detailsState = details.size ? 'stale' : 'unavailable';
-  }
-  if ($('#history').open && selectedPlayer) {
-    const current = players.find(p=>p.name===selectedPlayer);
-    if (current) showHistory(current);
-  }
-}
 function metric(label, value, className='') {
   const card = node('div', undefined, 'stat-card '+className);
   card.append(node('strong', value), node('span', label)); return card;
@@ -55,6 +27,7 @@ function showHistory(p) {
     metric('Taxa de vitória',hasMatches&&stats.rate!==null?stats.rate.toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'—','win-rate'),
     metric('Vitórias',hasMatches?String(stats.wins):'—','wins'),
     metric('Derrotas',hasMatches?String(stats.losses):'—','losses'),
+    metric('Empates informados',hasMatches?String(stats.draws||0):'—'),
     metric('Torneios registrados',available?String(stats.tournaments):'—'),
     metric('Títulos registrados',available?String(stats.titles):'—')
   );
@@ -78,15 +51,24 @@ function showHistory(p) {
   else if(!events.length)tournaments.append(node('p','Nenhum confronto lançado para este jogador.','stats-note'));
   [...events].sort((a,b)=>b.week-a.week||b.day-a.day).forEach(event=>{
     const card=node('article',undefined,'tournament-card'+(event.counted||event.tied?' counted':''));
-    const head=node('div',undefined,'tournament-head');head.append(node('strong',`Semana ${event.week} · Dia ${event.day}`),node('span',event.champion?'♛ Campeão':event.date));
-    const score=node('div',undefined,'tournament-score');score.append(node('b',event.complete?`${event.wins}V — ${event.losses}D`:'Resultado incompleto'),node('strong',event.pdl===null?'—':`${event.pdl>0?'+':''}${event.pdl} PDL`));
+    const head=node('div',undefined,'tournament-head');head.append(node('strong',`Semana ${event.week} · Dia ${event.day}`),node('span',event.date.split('-').reverse().join('/')+(event.champion?' · ♛ Campeão':'')));
+    const score=node('div',undefined,'tournament-score');score.append(node('b',event.complete?`${event.wins}V — ${event.losses}D${event.draws==null?'':' — '+event.draws+'E'}`:'Resultado incompleto'),node('strong',event.pdl===null?'—':`${event.pdl>0?'+':''}${event.pdl} PDL`));
     const status=!event.complete?'Aguardando resultado completo':event.participants===null?'Participantes ainda não informados':!event.valid?'Não vale para o ranking · menos de 6 participantes':event.tied?'Melhor PDL empatado · conta uma vez na semana':event.counted?'Melhor resultado · vale para o ranking':'Resultado adicional · não soma PDL na semana';
     card.append(head,score,node('small',status));tournaments.append(card);
   });
   if(!dialog.open)dialog.showModal();
 }
 
-async function refresh(){const mine=++requestId,season=RIFT_CONFIG.seasons[active];$('#refresh').disabled=true;$('#status').textContent='Consultando resultados…';try{const url=`https://docs.google.com/spreadsheets/d/${encodeURIComponent(RIFT_CONFIG.sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(season.tab)}&headers=1&t=${Date.now()}`;const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(15000)});if(!response.ok)throw new Error('unavailable');const text=await response.text();const fresh=parsePlayers(csv(text));if(mine!==requestId)return;players=fresh;hasData=true;render();refreshDetails(season,mine);$('#status').textContent=`Atualizado às ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · a cada minuto`;}catch(err){if(mine!==requestId)return;$('#status').textContent=hasData?'Atualização indisponível · últimos dados mantidos':'Aguardando conexão com a planilha';if(!hasData){$('#empty-text').textContent='O ranking será exibido quando a planilha estiver disponível para leitura. Nenhum resultado foi publicado aqui ainda.';}}finally{if(mine===requestId)$('#refresh').disabled=false;}}
+async function refresh(){
+ const mine=++requestId,oldId=RIFT_CONFIG.seasons[active]?.id;$('#refresh').disabled=true;$('#status').textContent='Consultando resultados…';
+ try{const draft=new URLSearchParams(location.search).get('draft')==='1';const publication=await window.RiftSource.load(draft);if(mine!==requestId)return;
+ RIFT_CONFIG.seasons=publication.seasons.map(s=>({...s,label:s.name}));active=Math.max(0,RIFT_CONFIG.seasons.findIndex(s=>s.id===oldId));$('#season').replaceChildren();RIFT_CONFIG.seasons.forEach((s,i)=>{const o=node('option',s.label);o.value=i;$('#season').append(o);});$('#season').value=active;
+ const s=RIFT_CONFIG.seasons[active];players=publication.rankings[s.id];details=new Map(players.map(p=>[p.name,p.details]));detailsState='ready';hasData=true;render();
+ $('.season-label').textContent=s.label;$('.first').textContent=s.label;
+ $('#preview-banner').hidden=!draft;
+ $('#status').textContent='Atualizado às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · a cada minuto';if($('#history').open&&selectedPlayer){const p=players.find(p=>p.name===selectedPlayer);if(p)showHistory(p);}
+ }catch(error){if(mine!==requestId)return;$('#status').textContent=hasData?'Atualização indisponível · últimos dados mantidos':(error.message||'Não foi possível carregar os resultados');}finally{if(mine===requestId)$('#refresh').disabled=false;}
+}
 RIFT_CONFIG.seasons.forEach((s,i)=>{const o=node('option',s.label);o.value=i;$('#season').append(o);});$('#season').addEventListener('change',e=>{active=Number(e.target.value);$('#history').close();details=new Map();detailsState="loading";players=[];hasData=false;render();refresh();});$('#search').addEventListener('input',render);$('#refresh').addEventListener('click',refresh);$('#history .close').addEventListener('click',()=>$('#history').close());$('#history').addEventListener('click',e=>{if(e.target===$('#history')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
 ranks.forEach((name,i)=>{const card=node('div',undefined,'rank-card');card.style.setProperty('--rank-color',colors[i]);const img=node('div',undefined,'emblem');img.setAttribute('role','img');img.setAttribute('aria-label',`Emblema de ${name}`);img.style.backgroundPosition=`${(i%5)*25}% ${i<5?0:100}%`;card.append(img,node('strong',name),node('small',`${i*100}${i===9?'+':`–${i*100+99}`} PDL`));$('#rank-grid').append(card);});refresh();setInterval(()=>{if(!document.hidden)refresh();},RIFT_CONFIG.refreshMs);
 
