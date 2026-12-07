@@ -4,14 +4,14 @@ import {calendarWeek,applyAction,totals} from './domain.mjs';
 const season={id:'s',name:'Temporada',status:'active',startDate:'2026-10-01',weeks:14,rules:{win:40,loss:-15,draw:0,champion:5,minPlayers:6}};
 const base=()=>({seasons:[structuredClone(season)],players:[{id:'p',name:'Jogador',riotId:'',aliases:[]}],events:[]});
 const event=(date,extra={})=>({type:'event',seasonId:'s',date,participants:6,rows:[{playerId:'p',name:'Jogador',wins:3,losses:1,draws:0,champion:true}],...extra});
-test('both days share the same week from the season start',()=>{
+test('Thursday and Saturday share the same week from the season start',()=>{
  assert.deepEqual(calendarWeek(season,'2026-12-03'),{week:10,start:'2026-12-03',end:'2026-12-09'});
- assert.equal(calendarWeek(season,'2026-12-06').week,10);
+ assert.equal(calendarWeek(season,'2026-12-05').week,10);
  assert.equal(calendarWeek(season,'2026-12-10').week,11);
- assert.equal(calendarWeek(season,'2026-12-13').week,11);
+ assert.equal(calendarWeek(season,'2026-12-12').week,11);
 });
 test('empty weeks and out-of-order imports never renumber later events',()=>{
- let s=applyAction(base(),event('2026-12-06')).state;
+ let s=applyAction(base(),event('2026-12-05')).state;
  s=applyAction(s,event('2026-11-19')).state;
  s=applyAction(s,event('2026-12-03')).state;
  assert.deepEqual(s.events.map(e=>[e.week,e.day]),[[10,2],[8,1],[10,1]]);
@@ -37,6 +37,6 @@ test('year boundaries and the final day of a season remain inclusive',()=>{
 });
 test('a new season uses its own starting date',()=>{
  const second={...season,id:'s2',startDate:'2027-01-07'};
- assert.equal(calendarWeek(second,'2027-01-10').week,1);
+ assert.equal(calendarWeek(second,'2027-01-09').week,1);
  assert.equal(calendarWeek(second,'2027-01-14').week,2);
 });

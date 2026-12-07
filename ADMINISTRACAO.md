@@ -28,3 +28,5 @@ Produção usa o projeto Supabase Kamusari Jogadores, função `rift-admin` e ta
 Login usa PKCE e a sessão existente da liga. URL de retorno permitida: o `admin.html` oficial exato. Biblioteca Supabase 2.120.0 incluída com licença. `rift-admin.schema.sql` documenta a migração aplicada. Implantar a função com `rift-admin.edge.mjs` e `domain.mjs`; `verify_jwt=false` porque a própria função valida o usuário no servidor Auth (inclusive tokens atuais), sem conceder acesso anônimo. Não remover essas verificações.
 
 Validação: 21 testes de regras/migração/perfil na versão aprovada, cinco testes adicionais do servidor de autorização, testes SQL transacionais de usuário comum/admin, rascunho, publicação e concorrência, além de chamadas HTTP anônimas. Os testes SQL desfazem todas as mudanças. `node --test rift-auth.test.mjs player-stats.test.cjs calendar-week.test.mjs` executa os testes locais desta adaptação.
+
+A dupla semanal do Riftbound é **quinta-feira (dia 1) e sábado (dia 2)**, contando somente o melhor resultado da dupla. Por exemplo, 03/12 e 05/12 são semana 10; 10/12 e 12/12 são semana 11. Datas antigas de torneios excepcionais são preservadas.
